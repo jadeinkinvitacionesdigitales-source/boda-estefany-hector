@@ -187,6 +187,8 @@ p{max-width:30ch;margin-inline:auto;text-wrap:balance}
 .colores i::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:2px;background:#9b3d2e;rotate:-45deg}
 
 /* formulario */
+#playlist label{color:#8a6b26}
+#playlist .aviso{color:var(--olivo)}
 form{text-align:left;max-width:340px;margin:22px auto 0}
 label,legend{display:block;font-family:var(--caps);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--oro-claro);margin:16px 0 6px}
 input[type=text],input[type=number]{width:100%;font:20px var(--texto);color:var(--tinta);background:var(--blanco);border:1px solid var(--oro-claro);border-radius:12px;padding:11px 14px}
@@ -354,6 +356,19 @@ form .btn{width:100%}
     </div>
   </section>
 
+  <section class="sec crema" id="playlist">
+    <div class="rev">
+      <h2>Mi playlist</h2>
+      <p>¿Qué canción no puede faltar en nuestra celebración? Sugiérela aquí.</p>
+      <form id="formCancion" novalidate>
+        <label for="cCancion">Canción y artista</label>
+        <input type="text" id="cCancion" maxlength="150" placeholder="Ej.: canción – artista">
+        <p class="aviso" id="cAviso" role="status"></p>
+        <button class="btn" type="submit">♫ Sugerir canción</button>
+      </form>
+    </div>
+  </section>
+
   <section class="sec olivo" id="confirmar" style="padding-top:220px">
     <img class="flor guirnalda" src="img/flores-guirnalda.webp" alt="">
     <div class="rev">
@@ -390,7 +405,7 @@ form .btn{width:100%}
   </section>
 </main>
 
-<script src="config.js"></script>
+<script src="config.js?v=2"></script>
 <script>
 (function(){
   var C = window.CONFIG || {}, $ = function(id){ return document.getElementById(id); };
@@ -398,9 +413,9 @@ form .btn{width:100%}
 
   /* invitado por enlace: ?nombre=Familia+Torres&puestos=2 */
   var q = new URLSearchParams(location.search);
-  var nombre = (q.get('nombre') || '').trim().slice(0, 60);
-  var cupo = parseInt(q.get('puestos') || q.get('p'), 10);
-  cupo = cupo > 0 && cupo <= 10 ? cupo : 0;
+  var nombre = (q.get('n') || q.get('nombre') || '').trim().slice(0, 100);
+  var cupo = parseInt(q.get('p') || q.get('puestos'), 10);
+  cupo = cupo > 0 && cupo <= 20 ? cupo : 0;
   if (nombre){
     $('invitado').hidden = false; $('invNombre').textContent = nombre; $('rNombre').value = nombre;
     if (cupo) $('invPuestos').textContent = 'Hemos reservado para ti ' + cupo + (cupo === 1 ? ' puesto' : ' puestos');
@@ -451,10 +466,19 @@ form .btn{width:100%}
   if (!quieto) pintar();
   document.addEventListener('pointerdown', function(e){ if (!e.target.closest('input,#foil')) estallar(e.clientX, e.clientY, 8); });
 
+  /* música: empieza al abrir el sobre (sin icono) */
+  var cancion = C.musica ? new Audio(C.musica) : null, abierta = false;
+  if (cancion){ cancion.loop = true; cancion.preload = 'auto'; }
+  function sonar(){ if (cancion) cancion.play().catch(function(){}); }
+  document.addEventListener('visibilitychange', function(){
+    if (!cancion || !abierta) return;
+    if (document.hidden) cancion.pause(); else sonar();
+  });
+
   /* abrir el sobre */
   $('sobre').onclick = function(){
     if (this.classList.contains('abierto')) return;
-    this.classList.add('abierto');
+    this.classList.add('abierto'); abierta = true; sonar();
     var r = this.getBoundingClientRect(); estallar(r.left + r.width / 2, r.top + r.height / 2, 90);
     setTimeout(function(){
       $('portada').classList.add('fuera'); document.body.classList.remove('cerrado'); scrollTo(0, 0);
@@ -569,7 +593,28 @@ form .btn{width:100%}
     $('galeria').hidden = false; $('qrLink').hidden = true; $('qrTxt').textContent = 'Falta el enlace de Drive (solo se ve en pruebas)';
   }
 
-  /* confirmación por WhatsApp */
+  /* hoja de Google si hay scriptUrl; si no, WhatsApp */
+  var SCRIPT = String(C.scriptUrl || '').trim();
+  function porWhatsApp(t){ window.open('https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent(t), '_blank'); }
+  function enviar(datos){
+    return fetch(SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(datos) })
+      .then(function(r){ return r.json(); }).then(function(j){ if (!j.ok) throw new Error(j.error); });
+  }
+
+  /* playlist */
+  $('formCancion').addEventListener('submit', function(e){
+    e.preventDefault();
+    var c = $('cCancion').value.trim(), av = $('cAviso'), b = this.querySelector('button');
+    if (!c){ av.textContent = 'Escribe la canción que quieres escuchar.'; $('cCancion').focus(); return; }
+    if (!SCRIPT){ av.textContent = ''; porWhatsApp('Sugerencia para la playlist de la boda de Estefany & Héctor: ' + c); return; }
+    b.disabled = true; av.textContent = 'Enviando…';
+    enviar({ action: 'cancion', cancion: c, nombre: nombre || $('rNombre').value.trim() })
+      .then(function(){ av.textContent = '¡Gracias! Tu canción ya está en la lista.'; $('cCancion').value = ''; })
+      .catch(function(){ av.textContent = 'No se pudo enviar. Inténtalo de nuevo.'; })
+      .then(function(){ b.disabled = false; });
+  });
+
+  /* confirmación */
   var form = $('rsvp');
   form.addEventListener('change', function(e){ if (e.target.name === 'va') $('cajaPax').hidden = e.target.value === 'no'; });
   form.addEventListener('submit', function(e){
@@ -585,7 +630,12 @@ form .btn{width:100%}
       ? '¡Hola! Soy ' + quien + '. Confirmo mi asistencia a la boda de Estefany & Héctor. Puestos: ' + n + '.'
       : 'Hola, soy ' + quien + '. Lamentablemente no podré asistir a la boda de Estefany & Héctor. ¡Que Dios los bendiga!';
     if (si){ var r = form.querySelector('.btn').getBoundingClientRect(); estallar(r.left + r.width / 2, r.top, 90); }
-    window.open('https://wa.me/' + C.whatsapp + '?text=' + encodeURIComponent(msj), '_blank');
+    if (!SCRIPT){ porWhatsApp(msj); return; }
+    var b = form.querySelector('.btn'); b.disabled = true; err.textContent = 'Enviando…';
+    enviar({ action: 'rsvp', nombre: quien, asiste: si ? 'si' : 'no', personas: si ? n : 0, puestos: cupo || '', invitado: nombre })
+      .then(function(){ err.textContent = si ? '¡Gracias! Tu asistencia quedó confirmada.' : 'Gracias por avisarnos.'; })
+      .catch(function(){ err.textContent = 'No se pudo enviar. Inténtalo de nuevo.'; })
+      .then(function(){ b.disabled = false; });
   });
 })();
 </script>
