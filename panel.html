@@ -227,7 +227,6 @@ header h1{font-family:"Great Vibes",cursive;font-weight:400;font-size:44px;color
     }
     const clave = localStorage.getItem("panelClaveEstefanyHector");
     if(!clave) return pedirClave("Escribe la clave del panel para ver quién confirmó y quién no asistirá.");
-    if(!clave){ clave = prompt("Escribe la clave del panel:"); if(!clave) return sinConexion("Escribe la clave del panel para ver las respuestas. Toca «Actualizar»."); localStorage.setItem("panelClaveEstefanyHector",clave); }
     q("#estado").textContent="Cargando…"; q("#conDatos").hidden=false; q("#sinConexion").hidden=true;
     try{
       const u=new URL(SCRIPT); u.searchParams.set("action","list"); u.searchParams.set("key",clave); u.searchParams.set("t",Date.now());
