@@ -216,6 +216,17 @@ header h1{font-family:"Great Vibes",cursive;font-weight:400;font-size:44px;color
     q("#formClave").onsubmit=e=>{ e.preventDefault(); const v=q("#clavePanel").value.trim(); if(!v) return; localStorage.setItem("panelClaveEstefanyHector",v); cargar(); };
   }
 
+  // La hoja puede tener otros títulos de columna (p. ej. «Asistirá»): se leen de cualquiera de las dos formas
+  function leerRsvp(r){
+    if(r.asiste!==undefined) return r;
+    // con otros títulos, «Mensaje» guarda los puestos del enlace y la columna sin título, el nombre del enlace
+    return {fecha:r.Fecha, nombre:r.Nombre, asiste:String(r["Asistirá"]).trim().toLowerCase(), personas:r.Personas, puestos:r.Mensaje, mensaje:"", invitacion:r[""]};
+  }
+  function leerCancion(c){
+    // pestaña con títulos fecha · id · nombre · cancion: la canción quedó en «id» y quien la sugirió en «cancion»
+    return c.id!==undefined ? {fecha:c.fecha, cancion:c.id, artista:c.nombre, nombre:c.cancion} : c;
+  }
+
   async function cargar(){
     if(!SCRIPT){
       sinConexion('<b>Las respuestas aún no están conectadas.</b> Mientras tanto, las confirmaciones y canciones llegan por WhatsApp.<ol>'+
@@ -232,7 +243,7 @@ header h1{font-family:"Great Vibes",cursive;font-weight:400;font-size:44px;color
       const u=new URL(SCRIPT); u.searchParams.set("action","list"); u.searchParams.set("key",clave); u.searchParams.set("t",Date.now());
       const j=await (await fetch(u.href)).json();
       if(!j.ok){ if(j.error==="clave"){ localStorage.removeItem("panelClaveEstefanyHector"); return pedirClave("<b>La clave no es correcta.</b> Escríbela de nuevo."); } throw new Error(j.error); }
-      datos={rsvps:j.rsvps||[],canciones:j.canciones||[],mensajes:j.mensajes||[]};
+      datos={rsvps:(j.rsvps||[]).map(leerRsvp),canciones:(j.canciones||[]).map(leerCancion),mensajes:j.mensajes||[]};
       pintar(); q("#estado").textContent="Actualizado "+new Date().toLocaleTimeString("es",{hour:"numeric",minute:"2-digit"});
     }catch(e){ sinConexion("No se pudieron cargar las respuestas. Revisa tu conexión y toca «Actualizar»."); }
   }
@@ -247,7 +258,7 @@ header h1{font-family:"Great Vibes",cursive;font-weight:400;font-size:44px;color
       .sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha)));
     q("#listaRsvp").innerHTML = lista.length ? lista.map(r=>{
       const ok=r.asiste==="si";
-      return '<div class="item'+(ok?"":" no")+'"><div><div class="nom">'+esc(r.nombre)+'</div><div class="det">'+fecha(r.fecha)+(r.puestos?' · enlace de '+esc(r.puestos)+' puestos':'')+'</div>'+
+      return '<div class="item'+(ok?"":" no")+'"><div><div class="nom">'+esc(r.nombre)+'</div><div class="det">'+fecha(r.fecha)+(r.puestos?' · enlace de '+esc(r.puestos)+(Number(r.puestos)===1?' puesto':' puestos'):'')+'</div>'+
         (r.mensaje?'<div class="msg">“'+esc(r.mensaje)+'”</div>':'')+'</div><div class="der"><div class="num">'+(ok?esc(r.personas)+'<div class="det">'+(Number(r.personas)===1?'persona':'personas')+'</div>':'No asistirá')+'</div>'+btnBorrar("rsvp",r.fecha,r.nombre)+'</div></div>';
     }).join("") : '<p class="vacio">Todavía no hay respuestas aquí.</p>';
     const Cn=[...datos.canciones].sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha)));
