@@ -210,6 +210,12 @@ header h1{font-family:"Great Vibes",cursive;font-weight:400;font-size:44px;color
 
   function sinConexion(html){ q("#sinConexion").innerHTML=html; q("#sinConexion").hidden=false; q("#conDatos").hidden=true; q("#cardRsvp").hidden=true; q("#cardCanc").hidden=true; }
 
+  // campo visible: algunos navegadores (p. ej. dentro de otras apps) bloquean las ventanas emergentes
+  function pedirClave(texto){
+    sinConexion(texto+'<form id="formClave" style="margin-top:10px"><input class="buscar" id="clavePanel" type="password" autocomplete="off" placeholder="Clave del panel"><button class="btn" type="submit" style="width:100%">Ver confirmaciones</button></form>');
+    q("#formClave").onsubmit=e=>{ e.preventDefault(); const v=q("#clavePanel").value.trim(); if(!v) return; localStorage.setItem("panelClaveEstefanyHector",v); cargar(); };
+  }
+
   async function cargar(){
     if(!SCRIPT){
       sinConexion('<b>Las respuestas aún no están conectadas.</b> Mientras tanto, las confirmaciones y canciones llegan por WhatsApp.<ol>'+
@@ -219,13 +225,14 @@ header h1{font-family:"Great Vibes",cursive;font-weight:400;font-size:44px;color
         '<li>Envía la URL que termina en <b>/exec</b> para conectarla.</li></ol>');
       return;
     }
-    let clave = localStorage.getItem("panelClaveEstefanyHector");
+    const clave = localStorage.getItem("panelClaveEstefanyHector");
+    if(!clave) return pedirClave("Escribe la clave del panel para ver quién confirmó y quién no asistirá.");
     if(!clave){ clave = prompt("Escribe la clave del panel:"); if(!clave) return sinConexion("Escribe la clave del panel para ver las respuestas. Toca «Actualizar»."); localStorage.setItem("panelClaveEstefanyHector",clave); }
     q("#estado").textContent="Cargando…"; q("#conDatos").hidden=false; q("#sinConexion").hidden=true;
     try{
       const u=new URL(SCRIPT); u.searchParams.set("action","list"); u.searchParams.set("key",clave); u.searchParams.set("t",Date.now());
       const j=await (await fetch(u.href)).json();
-      if(!j.ok){ if(j.error==="clave"){ localStorage.removeItem("panelClaveEstefanyHector"); return sinConexion("La clave no es correcta. Toca «Actualizar» para escribirla de nuevo."); } throw new Error(j.error); }
+      if(!j.ok){ if(j.error==="clave"){ localStorage.removeItem("panelClaveEstefanyHector"); return pedirClave("<b>La clave no es correcta.</b> Escríbela de nuevo."); } throw new Error(j.error); }
       datos={rsvps:j.rsvps||[],canciones:j.canciones||[],mensajes:j.mensajes||[]};
       pintar(); q("#estado").textContent="Actualizado "+new Date().toLocaleTimeString("es",{hour:"numeric",minute:"2-digit"});
     }catch(e){ sinConexion("No se pudieron cargar las respuestas. Revisa tu conexión y toca «Actualizar»."); }
